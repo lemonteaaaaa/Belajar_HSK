@@ -129,6 +129,8 @@ button{font-family:inherit;color:inherit}
 .wcard .w{font-family:var(--f-han);font-size:clamp(3.4rem,13vw,5rem);font-weight:900;line-height:1.05}
 .wcard .p{font-size:1.5rem;font-weight:900;color:var(--ac)}
 .wcard .en{font-size:1.08rem;font-weight:700}
+.usage p{margin:0 0 4px;font-size:.92rem;font-weight:600;line-height:1.5}
+.gnote{text-align:center;color:var(--muted);font-weight:700;font-size:.85rem;margin:12px 0 0}
 .pos{display:inline-block;background:var(--soft);border-radius:8px;padding:2px 8px;font-size:.78rem;font-weight:800;color:var(--muted);margin-right:6px}
 .lrow{display:flex;align-items:center;gap:12px;justify-content:center}
 .info{width:100%;text-align:left;display:flex;flex-direction:column;gap:10px;border-top:2px dashed var(--line);padding-top:14px}
@@ -464,29 +466,77 @@ function wordQs(L, v) {
     mid,
     { type: 'use', v, sent: [v.ex[0].slice(0, at), v.ex[0].slice(at + v.w.length)], opts: shuffle([v, ...d3]) }];
 }
-const QN = 3, PER = QN + 1;
-function stLearn() {
-  const { L, st } = S, d = LP(L.n); S.items = partVocab(L, st.part); S.right = 0; S.asked = 0; S.wrong = []; S.total = S.items.length * PER;
-  let start = S.items.findIndex(v => !d.known.includes(v.w)); if (start < 0 || d.steps[st.id]) start = 0;
-  S.screen = start * PER; if (start > 0) toast(T(`Lanjut dari kata ke-${start + 1}`, `Resuming at word ${start + 1}`)); learnScreen();
+const QN = 3, PER = QN + 1, CHUNK = 3;
+// Plan: show CHUNK word cards (usage + examples), then CHUNK questions about those words, then the next group.
+function makePlan(items) {
+  const plan = [];
+  for (let a = 0; a < items.length; a += CHUNK) {
+    const idx = items.map((_, i) => i).slice(a, a + CHUNK);
+    idx.forEach(i => plan.push({ k: 'card', i, g: a / CHUNK }));
+    const qs = [0, 1, 2].map(j => ({ k: 'q', i: idx[j % idx.length], t: j, g: a / CHUNK }));
+    shuffle(qs).forEach((q, n) => plan.push({ ...q, n: n + 1, last: n === 2, words: idx }));
+  }
+  return plan;
 }
-function markKnown() { if (S.screen % PER !== QN) return; const v = S.items[Math.floor(S.screen / PER)], d = LP(S.L.n); if (v && !d.known.includes(v.w)) { d.known.push(v.w); save(); } }
-function startWord(L, idx) { S = { L, st: { k: 'learn', part: L.vocab[idx].t }, word: idx, items: [L.vocab[idx]], screen: 0, right: 0, asked: 0, wrong: [], total: PER }; learnScreen(); }
+function initLearn(start) {
+  S.plan = makePlan(S.items); S.total = S.plan.length; S.right = 0; S.asked = 0; S.wrong = [];
+  S.screen = start ? Math.max(0, S.plan.findIndex(p => p.k === 'card' && p.i >= start)) : 0;
+}
+function stLearn() {
+  const { L, st } = S, d = LP(L.n); S.items = partVocab(L, st.part);
+  let start = S.items.findIndex(v => !d.known.includes(v.w)); if (start < 0 || d.steps[st.id]) start = 0;
+  start = Math.floor(start / CHUNK) * CHUNK; initLearn(start);
+  if (start > 0) toast(T(`Lanjut dari kata ke-${start + 1}`, `Resuming at word ${start + 1}`)); learnScreen();
+}
+function markKnown() { const p = S.plan && S.plan[S.screen]; if (!p || p.k !== 'q' || !p.last) return; const d = LP(S.L.n); p.words.forEach(i => { const v = S.items[i]; if (v && !d.known.includes(v.w)) d.known.push(v.w); }); save(); }
+function startWord(L, idx) { S = { L, st: { k: 'learn', part: L.vocab[idx].t }, word: idx, items: [L.vocab[idx]] }; initLearn(0); learnScreen(); }
+const POSHELP = {
+  'n': ['Kata benda. Bisa jadi subjek/objek; sering dipakai setelah angka + kata bantu bilangan (一个…) atau setelah 的.', 'Noun. Works as subject or object; often after a number + measure word (一个…) or after 的.'],
+  'v': ['Kata kerja. Biasanya diikuti objek; bisa ditambah 了/过/着 untuk aspek waktu.', 'Verb. Usually takes an object; add 了/过/着 for aspect.'],
+  'adj': ['Kata sifat. Dipakai setelah 很/太/非常/特别; bisa juga di depan 的 + kata benda.', 'Adjective. Use after 很/太/非常/特别; can also go before 的 + noun.'],
+  'adv': ['Kata keterangan. Diletakkan di depan kata kerja atau kata sifat, setelah subjek.', 'Adverb. Goes after the subject, before the verb or adjective.'],
+  'conj': ['Kata sambung. Menghubungkan dua kata, frasa, atau dua bagian kalimat.', 'Conjunction. Links two words, phrases or clauses.'],
+  'prep': ['Kata depan. Diikuti kata benda/frasa, lalu kata kerja utama: Subjek + kata ini + benda + kata kerja.', 'Preposition. Followed by a noun phrase, then the main verb: Subject + prep + noun + verb.'],
+  'm': ['Kata bantu bilangan. Pola: angka/这/那 + kata ini + kata benda.', 'Measure word. Pattern: number/这/那 + measure word + noun.'],
+  'pron': ['Kata ganti. Menggantikan kata benda atau menunjuk sesuatu.', 'Pronoun. Replaces or points to a noun.'],
+  'part': ['Partikel. Kata bantu tata bahasa, biasanya di akhir kalimat atau setelah kata lain.', 'Particle. A grammar helper word, often at the end of a sentence.'],
+  'num': ['Kata bilangan.', 'Numeral.'], 'int': ['Kata seru. Dipakai sendiri di awal kalimat untuk menunjukkan reaksi.', 'Interjection. Used alone, usually at the start, to show a reaction.'],
+  'mod': ['Kata kerja bantu. Diletakkan di depan kata kerja utama.', 'Modal verb. Goes before the main verb.'],
+  'suf': ['Akhiran. Ditempel di belakang kata lain untuk membentuk kata baru.', 'Suffix. Attaches to another word to form a new word.'],
+};
+function posHelp(pos) {
+  const ks = (pos || '').toLowerCase().split(/[\/&,]|\s+/).map(x => x.replace(/[^a-z]/g, '')).filter(Boolean);
+  return [...new Set(ks)].map(k => POSHELP[k]).filter(Boolean).map(h => T(h[0], h[1]));
+}
+function moreExamples(L, v) {
+  const out = [], seen = new Set([v.ex[0]]);
+  const scan = Ls => { for (const X of Ls) { for (const t of X.texts) for (const l of t.lines) if (l.zh.includes(v.w) && l.zh.length <= 48 && !seen.has(l.zh)) { seen.add(l.zh); out.push([l.zh, l.py, l.en]); }
+    for (const g of X.grammar) for (const x of g.ex) if (x[0].includes(v.w) && !seen.has(x[0])) { seen.add(x[0]); out.push(x); } if (out.length >= 2) return; } };
+  scan([L]); if (out.length < 2) scan(LS.filter(X => X !== L));
+  return out.slice(0, 2);
+}
 function learnScreen() {
   hideSheet(); redraw = learnScreen;
-  const wi = Math.floor(S.screen / PER), phase = S.screen % PER, v = S.items[wi], info = `${wi + 1} / ${S.items.length} ${T('kata', 'words')}`;
-  if (!v) { const d = LP(S.L.n); S.items.forEach(x => d.known.includes(x.w) || d.known.push(x.w)); save(); const score = S.asked ? Math.round(100 * S.right / S.asked) : 100;
+  const P = S.plan[S.screen];
+  if (!P) { const d = LP(S.L.n); S.items.forEach(x => d.known.includes(x.w) || d.known.push(x.w)); save(); const score = S.asked ? Math.round(100 * S.right / S.asked) : 100;
     return finishStep(`<div class="score">${score}%</div><p style="margin:0;font-weight:700">${T(`${S.right} dari ${S.asked} soal benar`, `${S.right} of ${S.asked} questions correct`)}</p>${reviewHTML(S.wrong)}`); }
-  if (phase === 0) {
-    render(`<div class="card wcard"><span class="tag">${T('Kata baru', 'New word')} ${S.items.length > 1 ? `${wi + 1} ${T('dari', 'of')} ${S.items.length}` : ''}</span>
+  const v = S.items[P.i], prog = S.screen / S.total;
+  if (P.k === 'card') {
+    const nx = S.plan[S.screen + 1], more = moreExamples(S.L, v), help = posHelp(v.pos);
+    const exRow = x => `<div class="exl">${spk(x[0], 1)}<div><div class="z">${hlWord(x[0], v.w)}</div><div class="py">${esc(x[1])}</div><div class="en">${esc(x[2])}</div></div></div>`;
+    const btn = nx && nx.k === 'q' ? `${T('Mulai soal', 'Start questions')} (${S.plan.slice(S.screen + 1).filter(p => p.k === 'q' && p.g === P.g).length}) →` : `${T('Kata berikutnya', 'Next word')} →`;
+    const inGroup = S.plan.filter(p => p.k === 'card' && p.g === P.g), pos = inGroup.findIndex(p => p.i === P.i) + 1;
+    render(`<div class="card wcard"><span class="tag">${T('Kata baru', 'New word')} ${S.items.length > 1 ? `${P.i + 1} ${T('dari', 'of')} ${S.items.length}` : ''}</span>
       <div class="w">${esc(v.w)}</div><div class="lrow"><span class="p">${esc(v.p)}</span>${spk(v.w)}</div><div><span class="pos">${esc(v.pos)}</span><span class="en">${esc(v.en)}</span></div>
-      <div class="info"><span class="tag">搭配 · ${T('pasangan kata', 'collocations')}</span><div class="col">${v.col.map(c => `<span class="chipc"><span class="z">${esc(c[0])}</span> <span class="py">${esc(c[1])}</span><br>${esc(c[2])}</span>`).join('')}</div>
-        <span class="tag">例句 · ${T('contoh kalimat', 'example sentence')}</span><div class="exl">${spk(v.ex[0], 1)}<div><div class="z">${hlWord(v.ex[0], v.w)}</div><div class="py">${esc(v.ex[1])}</div><div class="en">${esc(v.ex[2])}</div></div></div></div></div>
-      <div class="actions"><button type="button" class="btn" data-act="lnext">${T('Coba jawab soalnya', 'Try the questions')} →</button></div>`, S.screen / S.total, info);
+      <div class="info">${help.length ? `<span class="tag">${T('Cara pakai', 'How to use it')}</span><div class="usage">${help.map(h => `<p>${esc(h)}</p>`).join('')}</div>` : ''}
+        <span class="tag">搭配 · ${T('pasangan kata', 'collocations')}</span><div class="col">${v.col.map(c => `<span class="chipc"><span class="z">${esc(c[0])}</span> <span class="py">${esc(c[1])}</span><br>${esc(c[2])}</span>`).join('')}</div>
+        <span class="tag">例句 · ${T('contoh kalimat', 'example sentences')}</span>${[v.ex, ...more].map(exRow).join('')}</div></div>
+      ${S.items.length > 1 ? `<p class="gnote">${T(`Kelompok ini: kata ${pos} dari ${inGroup.length} — soal muncul setelah ${inGroup.length} kata`, `This group: word ${pos} of ${inGroup.length} — questions come after ${inGroup.length} words`)}</p>` : ''}
+      <div class="actions"><button type="button" class="btn" data-act="lnext">${btn}</button></div>`, prog, `${P.i + 1} / ${S.items.length} ${T('kata', 'words')}`);
     speakLater(v.w, 250);
     return;
   }
-  S.cur = wordQs(S.L, v)[phase - 1]; S.answered = false; drawQ(S.cur, S.screen / S.total, info);
+  S.cur = wordQs(S.L, v)[P.t]; S.answered = false; drawQ(S.cur, prog, `${T('Soal', 'Question')} ${P.n} / 3`);
 }
 const hlWord = (s, w) => { const i = s.indexOf(w); return i < 0 ? esc(s) : esc(s.slice(0, i)) + `<span class="hl">${esc(w)}</span>` + esc(s.slice(i + w.length)); };
 
