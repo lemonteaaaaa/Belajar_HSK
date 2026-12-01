@@ -412,7 +412,7 @@ const topbar = back => `<div class="top">${back ? `<button type="button" class="
 
 /* ---------- home ---------- */
 function renderHome() {
-  const cur = LS.find(L => pctOf(L) < 100) || LS[0], ns = nextStep(cur);
+  const last = LS[(P.lastL || 0) - 1], cur = (last && pctOf(last) < 100 ? last : null) || LS.find(L => pctOf(L) < 100) || LS[0], ns = nextStep(cur);
   const total = LS.reduce((a, L) => a + stepsOf(L).length, 0), doneN = LS.reduce((a, L) => a + stepsOf(L).filter(x => LP(L.n).steps[x.id]).length, 0), fracN = LS.reduce((a, L) => a + fracOf(L), 0);
   $('#app').innerHTML = topbar('') + (STORE_OK ? '' : `<p class="storewarn">⚠ ${T('Browser ini tidak menyimpan progres (mode private atau browser di dalam aplikasi seperti WeChat). Buka link ini di Safari atau Chrome biasa supaya progres tersimpan.', 'This browser does not save progress (private mode or an in-app browser like WeChat). Open this link in regular Safari or Chrome so your progress is saved.')}</p>`) + `
   <section class="banner ${cls(cur)}" data-han="学"><div class="kick">新HSK教程 · 4上</div><h1>${T('Lanjutkan belajar', 'Keep learning')}</h1>
@@ -429,7 +429,7 @@ function renderHome() {
 
 /* ---------- lesson map ---------- */
 const OFF = [0, 56, 84, 56, 0, -56, -84, -56];
-function renderLesson(L) {
+function renderLesson(L) { setLast(L);
   const d = LP(L.n), p = pctOf(L), ns = nextStep(L), all = stepsOf(L);
   let k = 0;
   const node = st => { const off = OFF[k++ % OFF.length], isNext = ns && ns.id === st.id;
@@ -466,7 +466,8 @@ function navBar() { if (!S || S.done || !(S.mode === 'quiz' || S.plan || S.st.k 
   const first = S.mode === 'quiz' ? S.qi === 0 : S.plan ? S.screen === 0 : S.shown <= 1;
   return `<div class="pnav"><button type="button" class="nbtn" data-act="nprev"${first ? ' disabled' : ''}>‹ ${T('Sebelumnya', 'Back')}</button><button type="button" class="nbtn" data-act="nnext">${T('Berikutnya', 'Next')} ›</button></div>`; }
 const stepLabel = st => st.part ? `${T('Bagian', 'Part')} ${st.part} · ${N(st)}` : N(st);
-function startStep(L, st) { S = { L, st, i: 0 }; const ps = posGet(); S.ps = ps; S.seed = ps && ps.seed || (Math.random() * 2147483647 | 0); seed(S.seed); ({ learn: stLearn, text: stText, gram: stGram, write: stWrite, quiz: stQuiz, fill: stFill, test: stTest })[st.k](); }
+function setLast(L) { if (P.lastL !== L.n) { P.lastL = L.n; save(); } }
+function startStep(L, st) { setLast(L); S = { L, st, i: 0 }; const ps = posGet(); S.ps = ps; S.seed = ps && ps.seed || (Math.random() * 2147483647 | 0); seed(S.seed); ({ learn: stLearn, text: stText, gram: stGram, write: stWrite, quiz: stQuiz, fill: stFill, test: stTest })[st.k](); }
 function render(inner, prog, info) { scr++; const { L, st } = S; if (S.word !== undefined) shell(L, T('Latihan kata', 'Word practice'), S.items[0].w, inner, prog, info, `#l${L.n}-words`); else shell(L, stepLabel(st), st.sub, inner, prog, info); }
 function finishStep(extra) {
   hideSheet(); redraw = () => finishStep(extra); if (!S.done) posClear(); S.done = true;
