@@ -791,7 +791,7 @@ document.addEventListener('click', e => {
     if (k === 'lang') SET.lang = SET.lang === 'en' ? 'id' : 'en'; else SET[k] = !SET[k];
     try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) {} applySet();
     if (k === 'lang') { if (!S) route(); else if (redraw) redraw(); document.querySelectorAll('.setc').forEach(el => el.outerHTML = setCtl()); toast(T('Bahasa Indonesia', 'English')); return; }
-    toast(k === 'py' ? (SET.py ? T('Pinyin ditampilkan', 'Pinyin shown') : T('Pinyin disembunyikan', 'Pinyin hidden')) : (SET.slow ? T('Suara pelan', 'Slow audio') : T('Suara normal', 'Normal audio'))); if (k === 'slow') speak('你好，我们一起学习中文。'); return; }
+    toast(k === 'py' ? (SET.py ? T('Pinyin ditampilkan', 'Pinyin shown') : T('Pinyin disembunyikan', 'Pinyin hidden')) : (SET.slow ? T('Suara pelan', 'Slow audio') : T('Suara normal', 'Normal audio'))); return; }
   if (!S) return;
   const a = t.dataset.act, L = S.L;
   if (t.dataset.qa !== undefined) {
