@@ -329,7 +329,7 @@ const fracOf = L => stepsOf(L).reduce((a, x) => a + stepFrac(L, x), 0);
 const pctOf = L => Math.round(100 * fracOf(L) / stepsOf(L).length);
 const nextStep = L => { const d = LP(L.k).steps; return stepsOf(L).find(x => !d[x.id]); };
 const partVocab = (L, p) => L.vocab.filter(v => v.t === p);
-const partChars = (L, p) => [...new Set(partVocab(L, p).map(v => v.w).join(''))];
+const isHan = c => /[\u3400-\u9fff]/.test(c), partChars = (L, p) => [...new Set(partVocab(L, p).map(v => v.w).join(''))].filter(isHan);
 
 /* ---------- settings (pinyin on/off, slow audio) ---------- */
 const SKEY = 'hsk4a-set';
@@ -715,7 +715,7 @@ function writeProgress() {
 function boxSize() { const w = $('.card').clientWidth - 48, narrow = innerWidth <= 760; return Math.max(220, Math.min(420, Math.floor(narrow ? w : Math.min(w * 0.56, innerHeight - 240)))); }
 function writeChar(mode) {
   const t = ++writerToken; wMode = mode;
-  const { L, chars } = S, c = chars[S.i], v = L.vocab.find(x => x.w.includes(c)), si = v.w.indexOf(c);
+  const { L, chars } = S, c = chars[S.i], v = L.vocab.find(x => x.w.includes(c)), si = [...v.w].filter(isHan).indexOf(c);
   document.querySelectorAll('[data-wm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.wm === mode));
   $('#cpy').innerHTML = `${c} <span class="py">${esc(v.s[si] || '')}</span>`;
   $('#wword').innerHTML = `<span class="z">${esc(v.w)}</span><span class="p">${esc(v.p)}</span>${spk(v.w, 1)}<span class="e">${esc(v.en)}</span>`;
