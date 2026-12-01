@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HSK 4A Study Path</title>
+<title>HSK Study Path</title>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}*,*::before,*::after{box-sizing:border-box}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -53,6 +53,10 @@ button{font-family:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
 .back{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:7px 12px;font-weight:800;cursor:pointer}
 .brand{font-weight:900;font-size:1.1rem;display:flex;align-items:center;gap:8px}
+.lvtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
+.lvt{appearance:none;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 4px;font:inherit;font-weight:900;font-size:.95rem;cursor:pointer;min-height:44px}
+.lvt[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.lvt[disabled]{opacity:.35;cursor:default}
 .seal{width:32px;height:32px;border-radius:10px;background:var(--jade);color:var(--on);display:grid;place-items:center;font-family:var(--f-han);font-weight:900;box-shadow:0 3px 0 var(--jade-d)}
 .stats{margin-left:auto;display:flex;gap:8px}
 .stat{display:flex;align-items:center;gap:5px;font-weight:900;font-variant-numeric:tabular-nums;font-size:.95rem}
@@ -69,6 +73,7 @@ button{font-family:inherit;color:inherit}
 .banner .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px}
 .bprog{flex:1 1 180px;height:12px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden}.bprog i{display:block;height:100%;background:#fff;border-radius:99px}
 .bpct{font-weight:900;font-variant-numeric:tabular-nums}
+.lsec{grid-column:1/-1;margin:8px 2px -4px;font-family:var(--f-han);font-size:1.05rem;color:var(--muted)}
 .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:14px}
 .lcard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;cursor:pointer;text-align:left;box-shadow:0 4px 0 var(--line);transition:transform .08s}
 .lcard:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
@@ -263,7 +268,9 @@ let rs = 1; const seed = n => { rs = n | 0; }, rnd = () => { rs = rs + 0x6D2B79F
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = (a, n) => shuffle(a).slice(0, n);
 const cls = L => 'c' + (((L.n - 1) % 5) + 1);
-let LS = [], CHARS = null;
+let LS = [], CHARS = null, CUR = '4';
+const LEVELS = {}, LVNAME = { '1': '新HSK教程 · 1', '2': '新HSK教程 · 2', '3': '新HSK教程 · 3', '4': '新HSK教程 · 4' };
+function useLevel(lv) { if (!LEVELS[lv]) return; CUR = lv; LS = LEVELS[lv]; }
 
 /* ---------- icons ---------- */
 const I = {
@@ -281,7 +288,7 @@ let STORE_OK = false; try { localStorage.setItem('hsk4a-t', '1'); STORE_OK = loc
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 P.pos = P.pos || {};
 /* position inside a step, so a refresh resumes where you were */
-const posKey = () => S.word !== undefined ? `${S.L.n}-w${S.word}` : `${S.L.n}-${S.st.id}`;
+const posKey = () => S.word !== undefined ? `${S.L.k}-w${S.word}` : `${S.L.k}-${S.st.id}`;
 const posGet = () => P.pos[posKey()];
 function posSave() { if (!S || S.done) return; const o = { seed: S.seed, t: Date.now() };
   if (S.mode === 'quiz') Object.assign(o, { mode: 'quiz', i: S.qi, res: S.res });
@@ -304,22 +311,23 @@ const KINDS = [
   { k: 'gram', ic: '法', name: 'Tata bahasa', en: 'Grammar', sub: '语法' }, { k: 'write', ic: '写', name: 'Menulis', en: 'Writing', sub: '写字' },
   { k: 'quiz', ic: '测', name: 'Kuis', en: 'Quiz', sub: '小测' }];
 const FINAL = [{ k: 'fill', ic: '练', name: 'Latihan buku', en: 'Book exercises', sub: '综合练习' }, { k: 'test', ic: '考', name: 'Tes lesson', en: 'Lesson test', sub: '单元测试' }];
+const gramFor = (L, part) => L.grammar.filter((g, i) => (g.t || i + 1) === part);
 function stepsOf(L) {
   const out = [], full = L.texts.some(t => t.lines.length);
   const kinds = full ? KINDS : KINDS.filter(K => ['learn', 'write', 'quiz'].includes(K.k));
-  L.texts.forEach((t, i) => kinds.forEach(K => out.push({ id: `p${i + 1}-${K.k}`, part: i + 1, ...K })));
+  L.texts.forEach((t, i) => kinds.filter(K => K.k !== 'gram' || gramFor(L, i + 1).length).forEach(K => out.push({ id: `p${i + 1}-${K.k}`, part: i + 1, ...K })));
   FINAL.filter(K => K.k !== 'fill' || L.fill.length).forEach(K => out.push({ id: `final-${K.k}`, part: 0, ...K }));
   return out;
 }
 function stepFrac(L, st) {
-  const d = LP(L.n); if (d.steps[st.id]) return 1;
+  const d = LP(L.k); if (d.steps[st.id]) return 1;
   if (st.k === 'learn') { const pv = partVocab(L, st.part); return pv.length ? 0.95 * pv.filter(v => d.known.includes(v.w)).length / pv.length : 0; }
   if (st.k === 'write') { const pc = partChars(L, st.part); return pc.length ? 0.95 * pc.filter(c => d.wrote.includes(c)).length / pc.length : 0; }
   return 0;
 }
 const fracOf = L => stepsOf(L).reduce((a, x) => a + stepFrac(L, x), 0);
 const pctOf = L => Math.round(100 * fracOf(L) / stepsOf(L).length);
-const nextStep = L => { const d = LP(L.n).steps; return stepsOf(L).find(x => !d[x.id]); };
+const nextStep = L => { const d = LP(L.k).steps; return stepsOf(L).find(x => !d[x.id]); };
 const partVocab = (L, p) => L.vocab.filter(v => v.t === p);
 const partChars = (L, p) => [...new Set(partVocab(L, p).map(v => v.w).join(''))];
 
@@ -356,7 +364,7 @@ let unlocked = false;
 document.addEventListener('pointerdown', () => { if (unlocked) return; unlocked = true; try { player.src = SILENT; const p = player.play(); p && p.catch(() => {}); } catch (e) {} }, { capture: true });
 function stopSpeech() { sayTok++; try { player.pause(); } catch (e) {} if (canSpeak) try { speechSynthesis.cancel(); } catch (e) {} }
 const VOICES = {};
-const vkOf = (L, part, spk) => ((VOICES[`${L.n}-${part}`] || {})[spk]) || '';
+const vkOf = (L, part, spk) => ((VOICES[`${L.k}-${part}`] || {})[spk]) || '';
 function audKey(t, vk) { if (vk && AUD[vk + t]) return AUD[vk + t]; if (AUD[t]) return AUD[t]; const c = t.replace(/[A-Z]：/g, '').replace(/＿＿/g, '').trim(); return AUD[c] || null; }
 function say(t, o, v) { return speak(t, o, v); }
 function speak(text, onend, vk) {
@@ -398,7 +406,9 @@ function hideSheet() { stopSpeech(); const s = $('#sheet'); s.className = 'sheet
 function route() {
   stopSpeech();
   writerToken++; S = null; redraw = null; hideSheet();
-  const h = location.hash; let m;
+  let h = location.hash, m;
+  if ((m = h.match(/^#h(\d)-(l\d+.*)$/)) && LEVELS[m[1]]) { useLevel(m[1]); h = '#' + m[2]; }
+  else if (/^#l\d/.test(h)) useLevel('4');
   if ((m = h.match(/^#l(\d+)-(p\d-\w+|final-\w+)$/)) && LS[+m[1] - 1]) { const L = LS[+m[1] - 1], st = stepsOf(L).find(x => x.id === m[2]); if (st) return startStep(L, st); }
   if ((m = h.match(/^#l(\d+)-w(\d+)$/)) && LS[+m[1] - 1] && LS[+m[1] - 1].vocab[+m[2]]) return startWord(LS[+m[1] - 1], +m[2]);
   if ((m = h.match(/^#l(\d+)-words$/)) && LS[+m[1] - 1]) return renderWords(LS[+m[1] - 1]);
@@ -407,21 +417,22 @@ function route() {
 }
 const go = h => { if (location.hash === h) route(); else location.hash = h; };
 addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
-const topbar = back => `<div class="top">${back ? `<button type="button" class="back" data-go="${back}" aria-label="${T('Kembali', 'Back')}">←</button>` : ''}<div class="brand"><span class="seal">学</span>HSK 4A</div>
+const topbar = back => `<div class="top">${back ? `<button type="button" class="back" data-go="${back}" aria-label="${T('Kembali', 'Back')}">←</button>` : ''}<div class="brand"><span class="seal">学</span>HSK ${CUR}</div>
   <div class="stats">${setCtl()}<span class="stat xp">${I.star}<span id="xp">${P.xp}</span></span><span class="stat fire">${I.fire}${streak()}</span></div></div>`;
 
 /* ---------- home ---------- */
 function renderHome() {
-  const last = LS[(P.lastL || 0) - 1], cur = (last && pctOf(last) < 100 ? last : null) || LS.find(L => pctOf(L) < 100) || LS[0], ns = nextStep(cur);
-  const total = LS.reduce((a, L) => a + stepsOf(L).length, 0), doneN = LS.reduce((a, L) => a + stepsOf(L).filter(x => LP(L.n).steps[x.id]).length, 0), fracN = LS.reduce((a, L) => a + fracOf(L), 0);
+  const last = LS[((P.last || {})[CUR] || (CUR === '4' ? P.lastL : 0) || 0) - 1], cur = (last && pctOf(last) < 100 ? last : null) || LS.find(L => pctOf(L) < 100) || LS[0], ns = nextStep(cur);
+  const total = LS.reduce((a, L) => a + stepsOf(L).length, 0), doneN = LS.reduce((a, L) => a + stepsOf(L).filter(x => LP(L.k).steps[x.id]).length, 0), fracN = LS.reduce((a, L) => a + fracOf(L), 0);
   $('#app').innerHTML = topbar('') + (STORE_OK ? '' : `<p class="storewarn">⚠ ${T('Browser ini tidak menyimpan progres (mode private atau browser di dalam aplikasi seperti WeChat). Buka link ini di Safari atau Chrome biasa supaya progres tersimpan.', 'This browser does not save progress (private mode or an in-app browser like WeChat). Open this link in regular Safari or Chrome so your progress is saved.')}</p>`) + `
-  <section class="banner ${cls(cur)}" data-han="学"><div class="kick">新HSK教程 · 4上</div><h1>${T('Lanjutkan belajar', 'Keep learning')}</h1>
+  <nav class="lvtabs" aria-label="Level">${['1', '2', '3', '4'].map(x => `<button type="button" class="lvt" data-lvl="${x}" aria-pressed="${x === CUR}"${LEVELS[x] ? '' : ' disabled'}>HSK ${x}</button>`).join('')}</nav>
+  <section class="banner ${cls(cur)}" data-han="学"><div class="kick">${LVNAME[CUR]}</div><h1>${T('Lanjutkan belajar', 'Keep learning')}</h1>
     <p>Lesson ${cur.n} · ${esc(cur.zh)}${ns ? ` · ${T('berikutnya', 'next')}: ${N(ns)}` : ''}</p>
     <div class="row"><div class="bprog"><i style="width:${Math.max(fracN ? 2 : 0, Math.round(100 * fracN / total))}%"></i></div><span class="bpct">${doneN} / ${total} ${T('tahap', 'steps')}</span>
-    <button type="button" class="btn white" data-go="#l${cur.n}${ns ? '-' + ns.id : ''}">${ns ? T('Mulai', 'Start') : T('Buka', 'Open')} →</button></div></section>
+    <button type="button" class="btn white" data-go="${cur.h}${ns ? '-' + ns.id : ''}">${ns ? T('Mulai', 'Start') : T('Buka', 'Open')} →</button></div></section>
   <div class="lgrid">${LS.map(L => {
-    const p = pctOf(L), d = LP(L.n);
-    return `<button type="button" class="lcard ${cls(L)}${L === cur ? ' cur' : ''}" data-go="#l${L.n}"><span class="num">${L.n}</span>
+    const p = pctOf(L), d = LP(L.k);
+    return (CUR === '4' && LS.length > 10 && (L.n === 1 || L.n === 11) ? `<h2 class="lsec">${L.n === 1 ? '4上 · 4A' : '4下 · 4B'}</h2>` : '') + `<button type="button" class="lcard ${cls(L)}${L === cur ? ' cur' : ''}" data-go="${L.h}"><span class="num">${L.n}</span>
       <span style="min-width:0"><span class="t">${esc(L.zh)}</span><span class="e">${esc(L.en)}</span>
       <span class="lmeta"><span class="mini"><i style="width:${p}%"></i></span><span>${p}%</span>${starsHTML(d.best)}</span></span></button>`;
   }).join('')}</div>`;
@@ -430,29 +441,29 @@ function renderHome() {
 /* ---------- lesson map ---------- */
 const OFF = [0, 56, 84, 56, 0, -56, -84, -56];
 function renderLesson(L) { setLast(L);
-  const d = LP(L.n), p = pctOf(L), ns = nextStep(L), all = stepsOf(L);
+  const d = LP(L.k), p = pctOf(L), ns = nextStep(L), all = stepsOf(L);
   let k = 0;
   const node = st => { const off = OFF[k++ % OFF.length], isNext = ns && ns.id === st.id;
-    return `<button type="button" class="node${d.steps[st.id] ? ' done' : ''}${isNext ? ' next' : ''}" style="transform:translateX(${off}px)" data-go="#l${L.n}-${st.id}">
+    return `<button type="button" class="node${d.steps[st.id] ? ' done' : ''}${isNext ? ' next' : ''}" style="transform:translateX(${off}px)" data-go="${L.h}-${st.id}">
       ${isNext ? `<span class="go">${T('MULAI', 'START')}</span>` : ''}<span class="bub">${st.ic}</span>${d.steps[st.id] ? '<span class="chk">✓</span>' : ''}<span class="lbl">${N(st)}</span></button>`; };
   const parts = L.texts.map((t, i) => `<div class="part"><span class="pn">${T('Bagian', 'Part')} ${i + 1}</span><span class="pt">${esc(t.title)} · ${partVocab(L, i + 1).length} ${T('kata', 'words')}</span></div>
      <div class="trail">${all.filter(s => s.part === i + 1).map(node).join('')}</div>`).join('');
   $('#app').innerHTML = topbar('#home') + `<div class="${cls(L)}">
   <section class="banner" data-han="${esc(L.zh[0] === '“' ? L.zh[1] : L.zh[0])}"><div class="kick">第${L.n}课 · Lesson ${L.n}</div><h2>${esc(L.zh)}</h2><p><span class="py">${esc(L.py)} · </span>${esc(L.en)}</p>
     <div class="row"><div class="bprog"><i style="width:${p}%"></i></div><span class="bpct">${p}%</span>${starsHTML(d.best)}
-    ${ns ? `<button type="button" class="btn white" data-go="#l${L.n}-${ns.id}">${T('Lanjut', 'Continue')} →</button>` : ''}</div></section>
+    ${ns ? `<button type="button" class="btn white" data-go="${L.h}-${ns.id}">${T('Lanjut', 'Continue')} →</button>` : ''}</div></section>
   ${parts}<div class="part"><span class="pn">${T('Ulasan', 'Review')}</span><span class="pt">${L.fill.length ? T('Latihan dari buku dan tes seluruh lesson', 'Book exercises and a test on the whole lesson') : T('Tes kosakata seluruh lesson', 'Vocabulary test on the whole lesson')}</span></div>
   <div class="trail">${all.filter(s => !s.part).map(node).join('')}</div>
-  <div class="tools"><button type="button" class="btn ghost" data-go="#l${L.n}-words">${T('Daftar kata · latihan per kata', 'Word list · practice each word')}</button></div></div>`;
+  <div class="tools"><button type="button" class="btn ghost" data-go="${L.h}-words">${T('Daftar kata · latihan per kata', 'Word list · practice each word')}</button></div></div>`;
   const nx = $('.node.next'); if (nx) setTimeout(() => nx.scrollIntoView({ block: 'center', behavior: 'smooth' }), 100);
 }
 
 /* ---------- word list ---------- */
 function renderWords(L) {
-  const d = LP(L.n);
-  $('#app').innerHTML = topbar(`#l${L.n}`) + `<div class="${cls(L)}"><section class="banner" data-han="词"><div class="kick">第${L.n}课 · ${T('Daftar kata', 'Word list')}</div><h2>${L.vocab.length} ${T('kata baru', 'new words')}</h2>
+  const d = LP(L.k);
+  $('#app').innerHTML = topbar(`${L.h}`) + `<div class="${cls(L)}"><section class="banner" data-han="词"><div class="kick">第${L.n}课 · ${T('Daftar kata', 'Word list')}</div><h2>${L.vocab.length} ${T('kata baru', 'new words')}</h2>
     <p>${T('Ketuk kata untuk belajar dan menjawab soalnya', 'Tap a word to study it and answer its questions')} · ${d.known.length} ${T('sudah dipelajari', 'learned')}</p></section>
-  <div class="vlist">${L.vocab.map((v, i) => `<button type="button" class="vc" data-go="#l${L.n}-w${i}"><span class="w z">${esc(v.w)}</span><span style="min-width:0"><span class="p">${esc(v.p)}</span><br><span class="en">${esc(v.en)}</span></span>
+  <div class="vlist">${L.vocab.map((v, i) => `<button type="button" class="vc" data-go="${L.h}-w${i}"><span class="w z">${esc(v.w)}</span><span style="min-width:0"><span class="p">${esc(v.p)}</span><br><span class="en">${esc(v.en)}</span></span>
     <span class="badge${d.known.includes(v.w) ? ' ok' : ''}">${d.known.includes(v.w) ? '✓' : ''} 课文${v.t}</span></button>`).join('')}</div></div>`;
 }
 
@@ -466,22 +477,22 @@ function navBar() { if (!S || S.done || !(S.mode === 'quiz' || S.plan || S.st.k 
   const first = S.mode === 'quiz' ? S.qi === 0 : S.plan ? S.screen === 0 : S.shown <= 1;
   return `<div class="pnav"><button type="button" class="nbtn" data-act="nprev"${first ? ' disabled' : ''}>‹ ${T('Sebelumnya', 'Back')}</button><button type="button" class="nbtn" data-act="nnext">${T('Berikutnya', 'Next')} ›</button></div>`; }
 const stepLabel = st => st.part ? `${T('Bagian', 'Part')} ${st.part} · ${N(st)}` : N(st);
-function setLast(L) { if (P.lastL !== L.n) { P.lastL = L.n; save(); } }
+function setLast(L) { P.last = P.last || {}; if (P.lvl !== L.lv || P.last[L.lv] !== L.n) { P.lvl = L.lv; P.last[L.lv] = L.n; if (L.lv === '4') P.lastL = L.n; save(); } }
 function startStep(L, st) { setLast(L); S = { L, st, i: 0 }; const ps = posGet(); S.ps = ps; S.seed = ps && ps.seed || (Math.random() * 2147483647 | 0); seed(S.seed); ({ learn: stLearn, text: stText, gram: stGram, write: stWrite, quiz: stQuiz, fill: stFill, test: stTest })[st.k](); }
-function render(inner, prog, info) { scr++; const { L, st } = S; if (S.word !== undefined) shell(L, T('Latihan kata', 'Word practice'), S.items[0].w, inner, prog, info, `#l${L.n}-words`); else shell(L, stepLabel(st), st.sub, inner, prog, info); }
+function render(inner, prog, info) { scr++; const { L, st } = S; if (S.word !== undefined) shell(L, T('Latihan kata', 'Word practice'), S.items[0].w, inner, prog, info, `${L.h}-words`); else shell(L, stepLabel(st), st.sub, inner, prog, info); }
 function finishStep(extra) {
   hideSheet(); redraw = () => finishStep(extra); if (!S.done) posClear(); S.done = true;
   const { L, st } = S;
   if (S.word !== undefined) {
     render(`<div class="card done"><div class="medal">✓</div><h3>${T('Kata ini sudah kamu latih', 'You practiced this word')}</h3>${extra || ''}
-      <div class="actions" style="justify-content:center"><button type="button" class="btn ghost" data-go="#l${L.n}-words">${T('Daftar kata', 'Word list')}</button>${L.vocab[S.word + 1] ? `<button type="button" class="btn" data-go="#l${L.n}-w${S.word + 1}">${T('Kata berikutnya', 'Next word')} →</button>` : ''}</div></div>`, 1, '');
+      <div class="actions" style="justify-content:center"><button type="button" class="btn ghost" data-go="${L.h}-words">${T('Daftar kata', 'Word list')}</button>${L.vocab[S.word + 1] ? `<button type="button" class="btn" data-go="${L.h}-w${S.word + 1}">${T('Kata berikutnya', 'Next word')} →</button>` : ''}</div></div>`, 1, '');
     return;
   }
-  const d = LP(L.n), first = !d.steps[st.id]; d.steps[st.id] = true; save(); if (first) addXP(10, T('tahap selesai', 'step done'));
+  const d = LP(L.k), first = !d.steps[st.id]; d.steps[st.id] = true; save(); if (first) addXP(10, T('tahap selesai', 'step done'));
   const ns = nextStep(L);
   render(`<div class="card done"><div class="medal">✓</div><h3>${T(st.name + ' selesai!', st.en + ' done!')}</h3>${extra || ''}
     <p class="muted" style="margin:0;font-weight:700">${ns ? `${T('Berikutnya', 'Next')}: ${ns.part ? T('Bagian ', 'Part ') + ns.part + ' · ' : ''}${N(ns)}` : T('Semua tahap di lesson ini sudah selesai.', 'Every step in this lesson is done.')}</p>
-    <div class="actions" style="justify-content:center"><button type="button" class="btn ghost" data-go="#l${L.n}">${T('Peta lesson', 'Lesson map')}</button>${ns ? `<button type="button" class="btn" data-go="#l${L.n}-${ns.id}">${T('Lanjut', 'Continue')} →</button>` : LS[L.n] ? `<button type="button" class="btn" data-go="#l${L.n + 1}">Lesson ${L.n + 1} →</button>` : ''}</div></div>`, 1, '');
+    <div class="actions" style="justify-content:center"><button type="button" class="btn ghost" data-go="${L.h}">${T('Peta lesson', 'Lesson map')}</button>${ns ? `<button type="button" class="btn" data-go="${L.h}-${ns.id}">${T('Lanjut', 'Continue')} →</button>` : LS[L.n] ? `<button type="button" class="btn" data-go="${LS[L.n] ? LS[L.n].h : ""}">Lesson ${L.n + 1} →</button>` : ''}</div></div>`, 1, '');
 }
 
 /* ---------- word learning (per word: card → meaning question → usage question) ---------- */
@@ -520,7 +531,7 @@ function initLearn(start) {
   S.screen = start ? Math.max(0, S.plan.findIndex(p => p.k === 'card' && p.i >= start)) : 0;
 }
 function stLearn() {
-  const { L, st } = S, d = LP(L.n); S.items = partVocab(L, st.part);
+  const { L, st } = S, d = LP(L.k); S.items = partVocab(L, st.part);
   let start = S.items.findIndex(v => !d.known.includes(v.w)); if (start < 0 || d.steps[st.id]) start = 0;
   start = Math.floor(start / CHUNK) * CHUNK; initLearn(start);
   const ps = S.ps; if (ps && ps.i !== undefined && ps.mode !== 'quiz') { S.screen = Math.min(ps.i, S.total); S.res = ps.res || {}; tally(); start = 1; }
@@ -531,7 +542,7 @@ function tally() { const R = S.res || {}, ks = Object.keys(R); S.asked = ks.leng
   S.wrong = ks.filter(k => !R[k].ok).map(k => S.mode === 'quiz' ? S.qs[k] : learnQ(+k)).filter(Boolean); }
 function restoreAns(idx) { const r = S.res && S.res[idx]; if (!r) return; S.answered = true; const j = judge(S.cur, r.pick, true);
   const last = S.mode === 'quiz' && S.qi >= S.qs.length - 1; showSheet(j.ok, j.fb, last ? T('Lihat hasil', 'See results') : T('Lanjut', 'Continue')); }
-function markKnown() { const p = S.plan && S.plan[S.screen]; if (!p || p.k !== 'q' || !p.last) return; const d = LP(S.L.n); p.words.forEach(i => { const v = S.items[i]; if (v && !d.known.includes(v.w)) d.known.push(v.w); }); save(); }
+function markKnown() { const p = S.plan && S.plan[S.screen]; if (!p || p.k !== 'q' || !p.last) return; const d = LP(S.L.k); p.words.forEach(i => { const v = S.items[i]; if (v && !d.known.includes(v.w)) d.known.push(v.w); }); save(); }
 function startWord(L, idx) { S = { L, st: { k: 'learn', part: L.vocab[idx].t }, word: idx, items: [L.vocab[idx]] }; const ps = posGet(); S.seed = ps && ps.seed || (Math.random() * 2147483647 | 0); seed(S.seed); initLearn(0); if (ps && ps.i) { S.screen = Math.min(ps.i, S.total); S.res = ps.res || {}; tally(); } learnScreen(); }
 const POSHELP = {
   'n': ['Kata benda. Bisa jadi subjek/objek; sering dipakai setelah angka + kata bantu bilangan (一个…) atau setelah 的.', 'Noun. Works as subject or object; often after a number + measure word (一个…) or after 的.'],
@@ -561,7 +572,7 @@ function moreExamples(L, v) {
 function learnScreen() {
   hideSheet(); redraw = learnScreen;
   const P = S.plan[S.screen];
-  if (!P) { const d = LP(S.L.n); S.items.forEach(x => d.known.includes(x.w) || d.known.push(x.w)); save(); const score = S.asked ? Math.round(100 * S.right / S.asked) : 100;
+  if (!P) { const d = LP(S.L.k); S.items.forEach(x => d.known.includes(x.w) || d.known.push(x.w)); save(); const score = S.asked ? Math.round(100 * S.right / S.asked) : 100;
     return finishStep(`<div class="score">${score}%</div><p style="margin:0;font-weight:700">${T(`${S.right} dari ${S.asked} soal benar`, `${S.right} of ${S.asked} questions correct`)}</p>${reviewHTML(S.wrong)}`); }
   const v = S.items[P.i], prog = S.screen / S.total; posSave();
   if (P.k === 'card') {
@@ -675,9 +686,9 @@ function playAll() {
 /* ---------- grammar ---------- */
 function stGram() {
   redraw = stGram;
-  const { L, st } = S, g = L.grammar[st.part - 1];
-  render(`<div class="card"><span class="qkind">小语讲堂 ${st.part}</span><h3 style="margin:0;font-size:1.25rem;font-weight:900">${esc(g.title)}</h3><p style="margin:0;line-height:1.6;font-weight:600">${esc(g.note)}</p>
-    <span class="tag">${T('Contoh', 'Examples')}</span>${g.ex.map(x => `<div class="exl">${spk(x[0], 1)}<div><div class="z">${esc(x[0])}</div><div class="py">${esc(x[1])}</div><div class="en">${esc(x[2])}</div></div></div>`).join('')}</div>
+  const { L, st } = S, gs = gramFor(L, st.part);
+  render(gs.map(g => `<div class="card"><span class="qkind">小语讲堂 ${L.grammar.indexOf(g) + 1}</span><h3 style="margin:0;font-size:1.25rem;font-weight:900">${esc(g.title)}</h3><p style="margin:0;line-height:1.6;font-weight:600">${esc(g.note)}</p>
+    <span class="tag">${T('Contoh', 'Examples')}</span>${g.ex.map(x => `<div class="exl">${spk(x[0], 1)}<div><div class="z">${esc(x[0])}</div><div class="py">${esc(x[1])}</div><div class="en">${esc(x[2])}</div></div></div>`).join('')}</div>`).join('<div style="height:12px"></div>') + `
     <div class="actions"><button type="button" class="btn" data-act="gdone">${T('Saya mengerti', 'Got it')} ✓</button></div>`, 0.5, '');
 }
 
@@ -697,7 +708,7 @@ function stWrite() {
   writeChar($('#oAuto').checked ? 'tutor' : 'practice');
 }
 function writeProgress() {
-  const { L, chars } = S, d = LP(L.n), n = chars.filter(c => d.wrote.includes(c)).length;
+  const { L, chars } = S, d = LP(L.k), n = chars.filter(c => d.wrote.includes(c)).length;
   $('.pbar i').style.width = Math.max(3, Math.round(100 * n / chars.length)) + '%'; $('.pinfo').textContent = `${n} / ${chars.length} ${T('karakter', 'characters')}`;
   $('#cgrid').innerHTML = chars.map((c, i) => `<button type="button" class="cbtn${d.wrote.includes(c) ? ' ok' : ''}" data-wc="${i}" aria-current="${i === S.i}">${c}</button>`).join('');
 }
@@ -725,12 +736,12 @@ function writeChar(mode) {
     onMistake: d => t === writerToken && st(T(`Goresan ${d.strokeNum + 1} belum tepat`, `Stroke ${d.strokeNum + 1} isn't right`) + (d.mistakesOnStroke >= (mode === 'test' ? 3 : 2) ? T(' · ikuti petunjuk', ' · follow the hint') : ''), 'bad'),
     onComplete: d => {
       if (t !== writerToken) return;
-      const p = LP(S.L.n); if (!p.wrote.includes(c)) { p.wrote.push(c); save(); addXP(2, c); }
+      const p = LP(S.L.k); if (!p.wrote.includes(c)) { p.wrote.push(c); save(); addXP(2, c); }
       st(d.totalMistakes ? T(`Selesai · ${d.totalMistakes} kali salah`, `Done · ${d.totalMistakes} mistakes`) : T('Sempurna!', 'Perfect!'), 'good'); writeProgress();
       setTimeout(() => { if (t !== writerToken) return; const nx = nextWriteIdx(); if (nx < 0) finishStep(); else { S.i = nx; writeChar(mode === 'test' ? 'test' : ($('#oAuto').checked ? 'tutor' : 'practice')); } }, 1100);
     } });
 }
-function nextWriteIdx() { const d = LP(S.L.n), ch = S.chars; for (let k = 1; k <= ch.length; k++) { const j = (S.i + k) % ch.length; if (!d.wrote.includes(ch[j])) return j; } return -1; }
+function nextWriteIdx() { const d = LP(S.L.k), ch = S.chars; for (let k = 1; k <= ch.length; k++) { const j = (S.i + k) % ch.length; if (!d.wrote.includes(ch[j])) return j; } return -1; }
 
 /* ---------- quiz steps ---------- */
 function vocabQs(L, pool, n) {
@@ -765,7 +776,7 @@ function stFill() { runQuiz(shuffle(fillQs(S.L.fill)), () => { addXP(S.right, T(
 function stTest() {
   const { L } = S;
   runQuiz(shuffle([...vocabQs(L, L.vocab, 10), ...fillQs(pick(L.fill, 3)), ...((audOK || canSpeak) ? tlQs(L, pick(L.comp, 2)) : compQs(pick(L.comp, 2)))]), () => {
-    const r = resultHTML(), d = LP(L.n), was = d.best; if (r.score > d.best) { d.best = r.score; save(); }
+    const r = resultHTML(), d = LP(L.k), was = d.best; if (r.score > d.best) { d.best = r.score; save(); }
     addXP(S.right * 2, T('tes', 'test')); finishStep(r.html + (r.score > was ? '<p style="margin:0;color:var(--jade);font-weight:900">' + T('Skor terbaik baru!', 'New best score!') + '</p>' : '') + `<button type="button" class="btn ghost" data-act="retest">${T('Ulangi tes', 'Retake test')}</button>`);
   });
 }
@@ -775,6 +786,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.say) { speak(t.dataset.say, null, t.dataset.vk || ''); return; }
   if (t.dataset.go !== undefined) { go(t.dataset.go || '#home'); return; }
+  if (t.dataset.lvl) { useLevel(t.dataset.lvl); P.lvl = CUR; save(); if (location.hash && location.hash !== '#home') go('#home'); else renderHome(); window.scrollTo(0, 0); return; }
   if (t.dataset.set) { const k = t.dataset.set;
     if (k === 'lang') SET.lang = SET.lang === 'en' ? 'id' : 'en'; else SET[k] = !SET[k];
     try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) {} applySet();
@@ -821,9 +833,15 @@ let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() 
 applySet();
 fetch('audio/voices.json').then(r => r.ok ? r.json() : {}).then(m => Object.assign(VOICES, m)).catch(() => {});
 const audP = fetch('audio/index.json').then(r => r.ok ? r.json() : {}).then(m => { Object.assign(AUD, m); audOK = Object.keys(AUD).length > 0; if (audOK) document.documentElement.classList.remove('nospeech'); }).catch(() => {});
-fetch('lessons.json').then(r => r.json()).then(d => { LS = d; d.forEach(L => L.vocab.forEach(v => { VMAP[v.w] = VMAP[v.w] || v.p; })); touchDay(); return audP.then(route); }).then(() => { fetch('chars.json').then(r => r.json()).then(c => { CHARS = c; if (S && S.st.k === 'write') startStep(S.L, S.st); }).catch(() => {}); })
+const LVFILES = { '4': 'lessons.json', '4b': 'lessons-h4b.json', '1': 'lessons-h1.json', '2': 'lessons-h2.json', '3': 'lessons-h3.json' };
+Promise.all(Object.entries(LVFILES).map(([lv, f]) => fetch(f).then(r => r.ok ? r.json() : null).catch(() => null).then(d => [lv, d]))).then(rs => {
+  const b4 = (rs.find(x => x[0] === '4b') || [])[1]; rs = rs.filter(x => x[0] !== '4b'); if (b4 && b4.length) { const a4 = rs.find(x => x[0] === '4'); if (a4 && a4[1]) a4[1] = a4[1].concat(b4.filter(L => L.n > a4[1].length)); }
+  rs.forEach(([lv, d]) => { if (!d || !d.length) return; d.forEach(L => { L.lv = lv; L.k = lv === '4' ? L.n : `h${lv}-${L.n}`; L.h = lv === '4' ? `#l${L.n}` : `#h${lv}-l${L.n}`; L.vocab.forEach(v => { VMAP[v.w] = VMAP[v.w] || v.p; }); }); LEVELS[lv] = d; });
+  if (!LEVELS['4'] && !Object.keys(LEVELS).length) throw new Error('no data');
+  useLevel(LEVELS[P.lvl] ? P.lvl : LEVELS['4'] ? '4' : Object.keys(LEVELS)[0]);
+  touchDay(); return audP.then(route); }).then(() => { fetch('chars.json').then(r => r.json()).then(c => { CHARS = c; if (S && S.st.k === 'write') startStep(S.L, S.st); }).catch(() => {}); })
   .catch(() => { $('#app').innerHTML = `<p class="err">${T('Data pelajaran gagal dimuat. Muat ulang halaman.', 'Lesson data failed to load. Reload the page.')}</p>`; });
 })();
 </script>
-
-</body></html>
+</body>
+</html>
